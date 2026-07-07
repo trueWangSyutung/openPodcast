@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "podcastgen"
-version = "0.1.0"
+version = "0.1.2"
 description = "Generate podcasts from documents using Mimo LLM, Mimo TTS, and MiniMax BGM"
 readme = "README.md"
 license = { text = "MIT" }
@@ -42,10 +42,10 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/openpodcast/podcastgen"
-Documentation = "https://github.com/openpodcast/podcastgen#readme"
-Repository = "https://github.com/openpodcast/podcastgen"
-Issues = "https://github.com/openpodcast/podcastgen/issues"
+Homepage = "https://github.com/trueWangSyutung/openpodcast"
+Documentation = "https://github.com/trueWangSyutung/openpodcast#readme"
+Repository = "https://github.com/trueWangSyutung/openpodcast"
+Issues = "https://github.com/trueWangSyutung/openpodcast/issues"
 
 [project.scripts]
 podcastgen = "podcastgen.cli:main"

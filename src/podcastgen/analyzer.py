@@ -68,6 +68,7 @@ class DocumentAnalyzer:
 5. 不要包含音效描述（如[sfx:...]）
 6. 每个角色台词以[Host]: 或 [Guest]: 开头
 7. 只输出脚本内容，不要其他说明
+8. **重要**：台词内容中绝对不要出现 "Host"、"Guest"、"主持人"、"嘉宾" 等角色标识词，对话中称呼对方时用"你"、"您"等自然称谓
 
 话题：{topic}
 """
@@ -241,6 +242,7 @@ class DocumentAnalyzer:
 5. 不要包含音效描述（如[sfx:...]）
 6. 每个角色台词以[Host]: 或 [Guest]: 开头
 7. 只输出脚本内容，不要其他说明
+8. **重要**：台词内容中绝对不要出现 "Host"、"Guest"、"主持人"、"嘉宾" 等角色标识词，对话中称呼对方时用"你"、"您"等自然称谓
 
 大纲参考：
 {json.dumps(analysis.get('sections', []), ensure_ascii=False, indent=2)}
@@ -308,6 +310,7 @@ class DocumentAnalyzer:
             if match:
                 if current_role and current_text:
                     text = "\n".join(current_text).strip()
+                    text = self._clean_role_words(text)
                     if text:
                         segments.append({
                             "role": self._normalize_role(current_role),
@@ -320,6 +323,7 @@ class DocumentAnalyzer:
 
         if current_role and current_text:
             text = "\n".join(current_text).strip()
+            text = self._clean_role_words(text)
             if text:
                 segments.append({
                     "role": self._normalize_role(current_role),
@@ -327,9 +331,25 @@ class DocumentAnalyzer:
                 })
 
         if not segments and script_text.strip():
-            segments.append({"role": "Host", "text": script_text.strip()})
+            segments.append({"role": "Host", "text": self._clean_role_words(script_text.strip())})
 
         return segments
+
+    def _clean_role_words(self, text: str) -> str:
+        patterns = [
+            r'\bHost\b',
+            r'\bGUEST\b',
+            r'\bhost\b',
+            r'\bguest\b',
+            r'主持人',
+            r'嘉宾',
+            r'主播',
+            r'主持',
+        ]
+        for pattern in patterns:
+            text = re.sub(pattern, '', text, flags=re.IGNORECASE)
+        text = re.sub(r'\s{2,}', ' ', text)
+        return text.strip()
 
     def _normalize_role(self, role: str) -> str:
         r = role.lower().strip()
