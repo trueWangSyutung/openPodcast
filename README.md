@@ -68,7 +68,7 @@ podcastgen -i document.md --no-bgm
 podcastgen -i document.md --host-voice "冰糖" --guest-voice "苏打"
 
 # 英文播客使用英文音色
-podcastgen -i document.md --language en --host-voice "Alison" --guest-voice "Adam"
+podcastgen -i document.md --language en --host-voice "Mia" --guest-voice "Dean"
 
 # 使用音色复刻（通过音频样本克隆声音）
 podcastgen -i document.md --host-voice-sample ./host_voice.mp3 --guest-voice-sample ./guest_voice.wav
@@ -121,24 +121,17 @@ podcastgen -i document.md --mode double \
 
 ### 可选音色
 
-| 类别 | 音色名称 | 风格描述 |
-|------|----------|----------|
-| 中文女声 | `冰糖` | 温柔知性（默认主持人） |
-| 中文女声 | `思悦` | 活泼亲切 |
-| 中文女声 | `晓晓` | 标准女声 |
-| 中文女声 | `晓伊` | 甜美可爱 |
-| 中文女声 | `晓曼` | 成熟稳重 |
-| 中文男声 | `苏打` | 阳光自然（默认嘉宾） |
-| 中文男声 | `博文` | 沉稳专业 |
-| 中文男声 | `云朗` | 磁性低沉 |
-| 中文男声 | `晓东` | 年轻活力 |
-| 中文男声 | `龙哥` | 豪迈粗犷 |
-| 英文女声 | `Alison` | 标准美音 |
-| 英文女声 | `Anna` | 英音优雅 |
-| 英文女声 | `Jenny` | 活泼自然 |
-| 英文男声 | `Adam` | 标准美音 |
-| 英文男声 | `Josh` | 年轻随性 |
-| 英文男声 | `Ryan` | 低沉有力 |
+| 音色名 | Voice ID | 语言 | 性别 |
+|--------|----------|------|------|
+| MiMo-默认 | `mimo_default` | 因部署集群而异 | - |
+| 冰糖 | `冰糖` | 中文 | 女性 |
+| 茉莉 | `茉莉` | 中文 | 女性 |
+| 苏打 | `苏打` | 中文 | 男性 |
+| 白桦 | `白桦` | 中文 | 男性 |
+| Mia | `Mia` | 英文 | 女性 |
+| Chloe | `Chloe` | 英文 | 女性 |
+| Milo | `Milo` | 英文 | 男性 |
+| Dean | `Dean` | 英文 | 男性 |
 
 ### Python API
 
