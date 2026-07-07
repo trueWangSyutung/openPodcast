@@ -12,7 +12,7 @@ class BGMGenerator:
             raise ValueError("MINIMAX_API_KEY 未配置")
 
         self.config = config
-        self.sample_rate = 24000
+        self.sample_rate = 44100
 
     def generate_bgm(self, prompt: str, duration_sec: int = 60) -> np.ndarray:
         url = f"{self.config.base_url.rstrip('/')}/music_generation"
@@ -23,7 +23,7 @@ class BGMGenerator:
             "lyrics": "",
             "is_instrumental": True,
             "audio_setting": {
-                "sample_rate": 24000,
+                "sample_rate": 44100,
                 "bitrate": 256000,
                 "format": "wav",
             },
@@ -56,9 +56,14 @@ class BGMGenerator:
                 raise ValueError(f"返回数据中没有audio字段。完整响应: {raw_str}")
 
             if isinstance(audio_data, dict) and "data" in audio_data:
-                wav_bytes = base64.b64decode(audio_data["data"])
+                wav_bytes = bytes.fromhex(audio_data["data"])
             elif isinstance(audio_data, str):
-                wav_bytes = base64.b64decode(audio_data)
+                # MiniMax API 返回的是 hex 编码，不是 base64
+                try:
+                    wav_bytes = bytes.fromhex(audio_data)
+                except ValueError:
+                    # 回退尝试 base64 解码
+                    wav_bytes = base64.b64decode(audio_data)
             else:
                 raise ValueError(f"未知的audio格式: {type(audio_data)}")
 

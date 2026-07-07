@@ -190,6 +190,12 @@ class PodcastPipeline:
             bgm_data = self.bgm_gen.loop_bgm(bgm_data, voice_duration + 2)
             bgm_data = self.bgm_gen.apply_fade(bgm_data, fade_in_sec=2.0, fade_out_sec=3.0)
 
+            # 将 BGM 重采样到与 voice 相同的采样率
+            bgm_sr = self.bgm_gen.sample_rate
+            voice_sr = self.tts.sample_rate
+            if bgm_sr != voice_sr:
+                bgm_data = self.bgm_gen._resample(bgm_data, bgm_sr, voice_sr)
+
             bgm_path = run_dir / "bgm.wav"
             self.mixer.save_wav(bgm_data, str(bgm_path))
             result["files"]["bgm"] = str(bgm_path)

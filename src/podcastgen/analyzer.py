@@ -43,8 +43,17 @@ class DocumentAnalyzer:
         }.get(language, "使用中文输出")
 
         search_instruction = ""
+        web_search_tool = None
         if web_search:
-            search_instruction = "如果需要准确信息或最新数据，可以标注【需联网查询】，但主体内容可以基于常识和逻辑推理生成。"
+            search_instruction = "请基于联网搜索获取的最新信息来创作脚本，确保内容准确、时效性强。"
+            web_search_tool = [
+                {
+                    "type": "web_search",
+                    "max_keyword": 3,
+                    "force_search": True,
+                    "limit": 3,
+                }
+            ]
 
         system_prompt = f"""你是一位专业的播客内容编剧和知识创作者。
 请根据给定的话题，创作完整的播客脚本。
@@ -88,16 +97,20 @@ class DocumentAnalyzer:
                 if i > 0 and full_script_parts:
                     part_prompt += f"\n之前的内容结尾：\n{full_script_parts[-1][-500:]}"
 
-            resp = self.client.chat.completions.create(
-                model=self.config.model,
-                messages=[
+            kwargs = {
+                "model": self.config.model,
+                "messages": [
                     {"role": "system", "content": system_prompt + part_prompt},
                     {"role": "user", "content": user_message},
                 ],
-                temperature=self.config.temperature,
-                top_p=self.config.top_p,
-                stream=False,
-            )
+                "temperature": self.config.temperature,
+                "top_p": self.config.top_p,
+                "stream": False,
+            }
+            if web_search_tool:
+                kwargs["tools"] = web_search_tool
+
+            resp = self.client.chat.completions.create(**kwargs)
 
             part_text = resp.choices[0].message.content.strip()
             full_script_parts.append(part_text)
@@ -345,6 +358,8 @@ class DocumentAnalyzer:
             r'嘉宾',
             r'主播',
             r'主持',
+            r'【需联网查询】',
+            r'\[需联网查询\]',
         ]
         for pattern in patterns:
             text = re.sub(pattern, '', text, flags=re.IGNORECASE)
