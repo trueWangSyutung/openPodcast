@@ -106,7 +106,7 @@ podcastgen -t "The future of renewable energy" --language en --duration 20
 **注意事项：**
 - 支持 mp3 和 wav 格式
 - 文件大小不能超过 10MB
-- 建议使用清晰的人声录音（30秒以上效果更佳）
+- 建议使用清晰的人声录音（30秒以上效果更佳），音频时长不能超过30秒
 
 **示例：**
 ```bash

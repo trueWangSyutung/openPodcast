@@ -28,6 +28,10 @@ class TTSSynthesizer:
         if file_size > 10 * 1024 * 1024:
             raise ValueError(f"音频样本文件大小不能超过 10MB，当前文件: {file_path} ({file_size/1024/1024:.2f}MB)")
 
+        duration = self._get_audio_duration(file_path)
+        if duration > 30:
+            raise ValueError(f"音频样本时长不能超过30秒，当前文件: {file_path} ({duration:.1f}秒)")
+
         mime_type, _ = mimetypes.guess_type(file_path)
         if mime_type is None:
             ext = os.path.splitext(file_path)[1].lower()
@@ -223,6 +227,71 @@ class TTSSynthesizer:
     def _generate_silence(self, duration_sec: float) -> np.ndarray:
         num_samples = int(self.sample_rate * duration_sec)
         return np.zeros(num_samples, dtype=np.float32)
+
+    def _get_audio_duration(self, file_path: str) -> float:
+        ext = os.path.splitext(file_path)[1].lower()
+        if ext == ".wav":
+            return self._get_wav_duration(file_path)
+        elif ext in (".mp3", ".mpeg"):
+            return self._get_mp3_duration(file_path)
+        else:
+            return 0.0
+
+    def _get_wav_duration(self, file_path: str) -> float:
+        try:
+            with open(file_path, "rb") as f:
+                f.seek(28)
+                sample_rate_data = f.read(4)
+                if len(sample_rate_data) < 4:
+                    return 0.0
+                sample_rate = struct.unpack("<I", sample_rate_data)[0]
+                f.seek(40)
+                data_size_data = f.read(4)
+                if len(data_size_data) < 4:
+                    return 0.0
+                data_size = struct.unpack("<I", data_size_data)[0]
+                duration = data_size / (sample_rate * 2)
+                return duration
+        except Exception:
+            return 0.0
+
+    def _get_mp3_duration(self, file_path: str) -> float:
+        try:
+            with open(file_path, "rb") as f:
+                f.seek(-128, 2)
+                data = f.read(128)
+                if data[:3] == b"TAG":
+                    return 0.0
+            with open(file_path, "rb") as f:
+                bitrates = {
+                    1: {3: 32, 4: 64, 5: 96, 6: 128, 7: 160, 8: 192, 9: 224, 10: 256, 11: 288, 12: 320, 13: 352},
+                    2: {3: 8, 4: 16, 5: 24, 6: 32, 7: 40, 8: 48, 9: 56, 10: 64, 11: 80, 12: 96, 13: 112},
+                    3: {3: 0, 4: 8, 5: 16, 6: 24, 7: 32, 8: 40, 9: 48, 10: 56, 11: 64, 12: 80, 13: 96},
+                }
+                sample_rates = {0: 44100, 1: 48000, 2: 32000}
+                duration = 0
+                byte_data = f.read()
+                i = 0
+                while i < len(byte_data) - 4:
+                    if (byte_data[i] == 0xFF and byte_data[i+1] >= 0xF0):
+                        header = byte_data[i:i+4]
+                        version = (header[1] >> 3) & 0x03
+                        layer = (header[1] >> 1) & 0x03
+                        bitrate_idx = (header[2] >> 4) & 0x0F
+                        sr_idx = (header[2] >> 2) & 0x03
+                        if version != 1 and layer == 1 and bitrate_idx >= 3 and bitrate_idx <= 13:
+                            bitrate = bitrates.get(version, {}).get(bitrate_idx, 128) * 1000
+                            sample_rate = sample_rates.get(sr_idx, 44100)
+                            frame_size = ((144 * bitrate) // sample_rate) + ((header[2] & 0x01) << 1)
+                            duration += frame_size / bitrate
+                            i += frame_size
+                        else:
+                            i += 1
+                    else:
+                        i += 1
+                return duration
+        except Exception:
+            return 0.0
 
     def save_wav(self, float_data: np.ndarray, output_path: str):
         pcm_data = self._float_to_pcm16(float_data)
