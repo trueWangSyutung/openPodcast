@@ -314,6 +314,25 @@ class DocumentAnalyzer:
 
         role_pattern = r"^\[(Host|Guest|主持人|嘉宾|A|B|Narrator|旁白)\]\s*[:：]?\s*(.*)$"
 
+        # 检测文本中是否包含角色标签
+        has_role_tag = any(re.match(role_pattern, line.strip(), re.IGNORECASE) for line in lines if line.strip())
+
+        # 无角色标签：按换行符分段，每个非空行作为一段 Host 台词
+        if not has_role_tag:
+            for line in lines:
+                trimmed = line.strip()
+                if not trimmed:
+                    continue
+                text = self._clean_role_words(trimmed)
+                if text:
+                    segments.append({"role": "Host", "text": text})
+
+            if len(segments) > 1:
+                for i in range(len(segments) - 1):
+                    segments[i]["text"] = self._clean_next_episode_words(segments[i]["text"])
+            return segments
+
+        # 有角色标签：按角色分块
         for line in lines:
             trimmed = line.strip()
             if not trimmed:

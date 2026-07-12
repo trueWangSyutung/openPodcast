@@ -30,7 +30,7 @@ def main():
     parser.add_argument("--voice-volume", type=float, help="人声音量 (0-1)")
     parser.add_argument("--bgm-volume", type=float, help="BGM音量 (0-1)")
     parser.add_argument("--no-bgm", action="store_true", help="不生成BGM，仅生成人声")
-    parser.add_argument("--analyze-only", action="store_true", help="仅分析文档，不生成音频（仅用于 --input）")
+    parser.add_argument("--analyze-only", action="store_true", help="仅解析分段，不生成音频（仅用于 --input）")
     parser.add_argument("--host-voice", help="主持人音色")
     parser.add_argument("--guest-voice", help="嘉宾音色")
     parser.add_argument("--host-voice-sample", help="主持人音色样本文件路径（mp3/wav，<=10MB），启用音色复刻")

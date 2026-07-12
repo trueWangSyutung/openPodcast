@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "podcastgen"
-version = "0.1.5"
+version = "0.1.6"
 description = "Generate podcasts from documents using Mimo LLM, Mimo TTS, and MiniMax BGM"
 readme = "README.md"
 license = { file = "LICENSE" }

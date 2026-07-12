@@ -41,19 +41,19 @@ export MINIMAX_API_KEY="your-minimax-api-key"
 ### 命令行
 
 ```bash
-# 基本用法：基于文档生成
+# 基本用法：基于已有播客文案生成（直接分段，不重新生成文本）
 podcastgen -i document.md
 
 # 基于话题直接生成脚本（无需文档）
 podcastgen -t "人工智能对教育行业的影响"
 
-# 双人播客 + 轻松风格 + 20分钟
+# 双人播客（文案中用 [Host]: / [Guest]: 标记角色）
 podcastgen -i document.md --mode double --tone casual --duration 20
 
 # 话题模式 + 联网搜索 + 叙事风格
 podcastgen -t "2024年AI大模型发展趋势" --web-search --tone storytelling --duration 15
 
-# 仅分析文档（不生成音频）
+# 仅解析分段（不生成音频）
 podcastgen -i document.md --analyze-only
 
 # 自定义BGM和音量
@@ -79,6 +79,31 @@ podcastgen -t "时间管理的艺术" --host-voice-sample ./my_voice.wav --durat
 
 # 音色复刻 + 风格控制
 podcastgen -i document.md --host-voice-sample ./voice.mp3 --tone casual
+```
+
+### 文档模式（直接分段）
+
+当传入已有播客文案（`--input`）时，**不会调用 LLM 重新生成文本**，而是直接对文档内容做分段处理：
+
+- **默认单人模式（无角色标签）**：按换行符分段，每个非空行作为一段 `Host` 台词，空行自动跳过
+- **双人模式（带角色标签）**：在文档中用 `[Host]:` / `[Guest]:` 标签标记每段台词的角色，按角色分段合成不同音色
+- 角色标签格式：`[Host]: 台词内容` 或 `[Guest]: 台词内容`（也支持 `主持人` / `嘉宾`）
+
+**示例文档（单人模式，按行分段）：**
+
+```text
+欢迎收听本期播客，今天我们来聊聊人工智能的发展。
+近年来，大语言模型取得了突破性进展...
+接下来我们看看它对各行业的影响。
+```
+
+**示例文档（双人模式，按角色分段）：**
+
+```text
+[Host]: 欢迎收听本期播客，今天的主题是人工智能。
+[Guest]: 很高兴来参加节目，这个话题最近确实很热。
+[Host]: 能不能先聊聊大模型的核心突破？
+[Guest]: 当然，最主要的变化在于规模化和多模态...
 ```
 
 ### 话题生成模式
@@ -141,9 +166,9 @@ from podcastgen import PodcastPipeline, load_config
 # 使用默认配置
 pipeline = PodcastPipeline()
 
-# 基于文档生成播客
+# 基于文档生成播客（直接分段，不重新生成文本）
 result = pipeline.run(
-    document="你的文档内容...",
+    document="你的文档内容...",  # 已有文案，直接分段；双人模式可用 [Host]:/[Guest]: 标签
     mode="single",       # single / double
     tone="professional",  # professional / casual / storytelling
     duration_min=10,
@@ -213,7 +238,7 @@ output/podcast_YYYYMMDD_HHMMSS/
 
 | 方法 | 说明 |
 |------|------|
-| `run(document=None, topic=None, ...)` | 完整流程：生成脚本 + TTS + BGM + 混音（document/topic 二选一） |
+| `run(document=None, topic=None, ...)` | 完整流程：document 直接分段 / topic 生成脚本 + TTS + BGM + 混音（二选一） |
 | `analyze(document, options)` | 分析文档，返回结构化 JSON |
 | `generate_script_from_document(document, analysis, options)` | 基于文档生成完整播客脚本 |
 | `generate_script_from_topic(topic, options)` | 基于话题生成播客脚本（无需文档） |

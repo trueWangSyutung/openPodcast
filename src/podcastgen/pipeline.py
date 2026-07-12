@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, Callable
@@ -131,36 +132,29 @@ class PodcastPipeline:
             result["files"]["script_metadata"] = str(metadata_script_path)
 
         elif document:
-            print("[1/5] 分析文档...")
-            analysis = self.analyze(document, options)
-
-            analysis_path = run_dir / "analysis.json"
-            with open(analysis_path, "w", encoding="utf-8") as f:
-                json.dump(analysis, f, ensure_ascii=False, indent=2)
-            result["files"]["analysis"] = str(analysis_path)
-
-            if analyze_only:
-                result["metadata"] = {
-                    "title": analysis.get("title", ""),
-                    "sections_count": len(analysis.get("sections", [])),
-                    "risks": analysis.get("risks", []),
-                }
-                return result
-
-            print("[2/5] 生成脚本...")
-            script_result = self.generate_script_from_document(document, analysis, options)
-            full_script = script_result["script"]
-            title = analysis.get("title", "")
+            print("[1/4] 解析播客内容...")
+            full_script = document
+            title = self._extract_title_from_document(document)
 
             script_path = run_dir / "script.txt"
             with open(script_path, "w", encoding="utf-8") as f:
                 f.write(full_script)
             result["files"]["script"] = str(script_path)
 
-            bgm_style_hint = analysis.get("bgm_style", "")
+            segments = self.analyzer.parse_script_segments(full_script)
+            roles = sorted(set(s["role"] for s in segments))
+            print(f"  共解析 {len(segments)} 段，角色: {', '.join(roles)}")
 
-        step_prefix = "[2/4]" if topic else "[3/5]"
-        print(f"{step_prefix} TTS合成...")
+            if analyze_only:
+                result["metadata"] = {
+                    "title": title,
+                    "segments_count": len(segments),
+                    "mode": mode,
+                    "roles": roles,
+                }
+                return result
+
+        print("[2/4] TTS合成...")
         voice_data = self.synthesize_voice(full_script)
 
         voice_path = run_dir / "voice.wav"
@@ -181,8 +175,7 @@ class PodcastPipeline:
             }
             return result
 
-        step_prefix2 = "[3/4]" if topic else "[4/5]"
-        print(f"{step_prefix2} 生成BGM...")
+        print("[3/4] 生成BGM...")
         bgm_style = bgm_prompt or bgm_style_hint or self.config.minimax_music.default_prompt
 
         try:
@@ -200,8 +193,7 @@ class PodcastPipeline:
             self.mixer.save_wav(bgm_data, str(bgm_path))
             result["files"]["bgm"] = str(bgm_path)
 
-            step_prefix3 = "[4/4]" if topic else "[5/5]"
-            print(f"{step_prefix3} 混音合成...")
+            print("[4/4] 混音合成...")
             mixed = self.mix_audio(voice_data, bgm_data, voice_volume, bgm_volume)
 
             final_path = run_dir / "podcast_final.wav"
@@ -234,3 +226,14 @@ class PodcastPipeline:
         result["files"]["metadata"] = str(metadata_path)
 
         return result
+
+    def _extract_title_from_document(self, document: str) -> str:
+        role_pattern = r"^\[(Host|Guest|主持人|嘉宾)\]\s*[:：]?\s*"
+        for line in document.split("\n"):
+            line = line.strip()
+            if not line:
+                continue
+            line = re.sub(role_pattern, "", line, flags=re.IGNORECASE)
+            if line:
+                return line[:50]
+        return "Podcast"
