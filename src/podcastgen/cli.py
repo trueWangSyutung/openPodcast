@@ -36,6 +36,7 @@ def main():
     parser.add_argument("--host-voice-sample", help="主持人音色样本文件路径（mp3/wav，<=10MB），启用音色复刻")
     parser.add_argument("--guest-voice-sample", help="嘉宾音色样本文件路径（mp3/wav，<=10MB），启用音色复刻")
     parser.add_argument("--web-search", action="store_true", help="启用联网搜索（仅用于 --topic）")
+    parser.add_argument("--use-tone", action="store_true", help="启用语气分析（alpha 测试），对每段台词进行情绪风格分析")
     args = parser.parse_args()
 
     if not args.input and not args.topic:
@@ -84,6 +85,7 @@ def main():
         host_voice_sample=args.host_voice_sample,
         guest_voice_sample=args.guest_voice_sample,
         web_search=args.web_search,
+        use_tone=args.use_tone,
     )
 
     print(f"\n{'=' * 60}")

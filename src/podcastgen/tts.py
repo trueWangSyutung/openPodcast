@@ -1,6 +1,7 @@
 import struct
 import base64
 import os
+import re
 import mimetypes
 import numpy as np
 from openai import OpenAI
@@ -49,16 +50,46 @@ class TTSSynthesizer:
         return f"data:{mime_type};base64,{voice_base64}"
 
     def synthesize_segment(self, text: str, role: str = "Host", style: str = "") -> np.ndarray:
-        voice_sample = self.config.host_voice_sample if role == "Host" else self.config.guest_voice_sample
+        sub_segments = self._parse_audio_tags(text)
 
+        voice_sample = self.config.host_voice_sample if role == "Host" else self.config.guest_voice_sample
+        base64_voice = ""
         if voice_sample:
             base64_voice = self._load_voice_sample(voice_sample)
-            if base64_voice:
-                try:
-                    return self._synthesize_with_voiceclone(text, base64_voice, style)
-                except Exception as e:
-                    print(f"  音色复刻失败，回退到普通TTS: {str(e)}")
 
+        audio_chunks = []
+        for sub_seg in sub_segments:
+            sub_text = sub_seg["text"]
+            if not sub_text.strip():
+                if sub_seg["style"]:
+                    silence = self._generate_silence(0.2)
+                    audio_chunks.append(silence)
+                continue
+
+            sub_style = sub_seg["style"]
+            if style:
+                sub_style = f"{style}, {sub_style}" if sub_style else style
+
+            try:
+                if base64_voice:
+                    try:
+                        audio = self._synthesize_with_voiceclone(sub_text, base64_voice, sub_style)
+                    except Exception as e:
+                        print(f"  音色复刻失败，回退到普通TTS: {str(e)}")
+                        audio = self._synthesize_normal(sub_text, role, sub_style)
+                else:
+                    audio = self._synthesize_normal(sub_text, role, sub_style)
+                audio_chunks.append(audio)
+            except Exception as e:
+                print(f"  子段合成失败，跳过: {str(e)}")
+                continue
+
+        if not audio_chunks:
+            raise ValueError("所有子段均合成失败")
+
+        return np.concatenate(audio_chunks)
+
+    def _synthesize_normal(self, text: str, role: str, style: str = "") -> np.ndarray:
         voice = self.config.host_voice if role == "Host" else self.config.guest_voice
 
         messages = []
@@ -93,6 +124,37 @@ class TTSSynthesizer:
         except Exception as e:
             print(f"  TTS 合成失败: {str(e)}")
             raise
+
+    def _parse_audio_tags(self, text: str) -> list:
+        pattern = r'[（(]([^（）()]+)[）)]'
+        segments = []
+        last_end = 0
+        current_style = ""
+
+        for match in re.finditer(pattern, text):
+            start, end = match.span()
+            tag_content = match.group(1).strip()
+
+            if start > last_end:
+                prefix_text = text[last_end:start]
+                if prefix_text.strip():
+                    segments.append({"text": prefix_text, "style": current_style})
+                elif segments:
+                    pass
+
+            current_style = tag_content
+
+            last_end = end
+
+        if last_end < len(text):
+            remaining = text[last_end:]
+            if remaining.strip():
+                segments.append({"text": remaining, "style": current_style})
+
+        if not segments:
+            segments.append({"text": text, "style": ""})
+
+        return segments
 
     def _synthesize_with_voiceclone(self, text: str, voice_base64: str, style: str = "") -> np.ndarray:
         messages = []
@@ -186,8 +248,14 @@ class TTSSynthesizer:
         return resampled.astype(np.float32)
 
     def synthesize_segments(self, segments: list, progress_callback=None) -> np.ndarray:
+        audio_data, _ = self.synthesize_segments_with_timestamps(segments, progress_callback)
+        return audio_data
+
+    def synthesize_segments_with_timestamps(self, segments: list, progress_callback=None) -> tuple:
         all_chunks = []
+        timestamps = []
         total = len(segments)
+        current_time = 0.0
 
         for idx, seg in enumerate(segments):
             role = seg.get("role", "Host")
@@ -195,15 +263,34 @@ class TTSSynthesizer:
             if not text.strip():
                 continue
 
+            seg_tone = seg.get("tone", "")
+            style = seg_tone or self.config.style
+
             if progress_callback:
                 progress_callback(idx + 1, total, f"合成中 ({idx+1}/{total}): {role}")
 
-            print(f"  [{idx+1}/{total}] 合成 {role}: {text[:30]}...")
+            tone_preview = f" [{seg_tone[:15]}...]" if seg_tone else ""
+            print(f"  [{idx+1}/{total}] 合成 {role}{tone_preview}: {text[:30]}...")
 
             try:
-                audio = self.synthesize_segment(text, role, self.config.style)
+                audio = self.synthesize_segment(text, role, style)
+                duration = len(audio) / self.sample_rate
+
+                timestamps.append({
+                    "start_time": current_time,
+                    "end_time": current_time + duration,
+                    "role": role,
+                    "text": text,
+                    "tone": seg_tone,
+                })
+
                 all_chunks.append(audio)
-                all_chunks.append(self._generate_silence(0.35))
+                current_time += duration
+
+                silence = self._generate_silence(0.35)
+                all_chunks.append(silence)
+                current_time += 0.35
+
             except Exception as e:
                 print(f"  跳过失败的段落: {str(e)}")
                 continue
@@ -211,7 +298,34 @@ class TTSSynthesizer:
         if not all_chunks:
             raise ValueError("所有段落均合成失败")
 
-        return np.concatenate(all_chunks)
+        return np.concatenate(all_chunks), timestamps
+
+    def generate_lrc(self, timestamps: list, title: str = "") -> str:
+        lines = []
+        if title:
+            lines.append(f"[ti:{title}]")
+            lines.append("[ar:PodcastGen]")
+            lines.append("[al:Podcast]")
+            lines.append("")
+
+        for ts in timestamps:
+            start_sec = ts["start_time"]
+            text = ts.get("text", "")
+            role = ts.get("role", "Host")
+
+            minutes = int(start_sec // 60)
+            seconds = start_sec % 60
+            time_tag = f"[{minutes:02d}:{seconds:05.2f}]"
+
+            display_text = f"[{role}] {text}" if role != "Host" else text
+            lines.append(f"{time_tag}{display_text}")
+
+        return "\n".join(lines)
+
+    def save_lrc(self, timestamps: list, output_path: str, title: str = ""):
+        lrc_content = self.generate_lrc(timestamps, title)
+        with open(output_path, "w", encoding="utf-8") as f:
+            f.write(lrc_content)
 
     def _pcm16_to_float(self, pcm_data: bytes) -> np.ndarray:
         if len(pcm_data) % 2 != 0:

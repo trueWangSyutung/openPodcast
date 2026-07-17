@@ -20,7 +20,7 @@ from .bgm import BGMGenerator
 from .mixer import AudioMixer
 from .pipeline import PodcastPipeline
 
-__version__ = "0.1.6"
+__version__ = "0.1.7"
 __all__ = [
     "__version__",
     "Config",

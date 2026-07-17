@@ -106,6 +106,54 @@ podcastgen -i document.md --host-voice-sample ./voice.mp3 --tone casual
 [Guest]: 当然，最主要的变化在于规模化和多模态...
 ```
 
+### 语气分析（Alpha 测试）
+
+使用 `--use-tone` 参数启用语气分析功能。开启后，系统会对每段台词进行情绪和风格分析（限制 token 2048），自动为每段台词匹配合适的语气，使播客更有表现力。
+
+```bash
+# 启用语气分析（document 模式）
+podcastgen -i document.md --use-tone
+
+# 启用语气分析（topic 模式）
+podcastgen -t "人工智能的未来" --use-tone
+```
+
+> ⚠️ Alpha 测试阶段，分析结果可能不够精准，欢迎反馈。
+
+### 音频标签（细粒度控制）
+
+通过在文本中插入**音频标签**，你可以对声音进行细粒度控制，精准调节语气、情绪和表达风格。标签支持中文括号 `（）` 和英文括号 `()`，可以出现在文本的任意位置。
+
+**风格类型：**
+
+| 类别 | 示例 |
+|------|------|
+| 语速与节奏 | 吸气 / 深呼吸 / 叹气 / 长叹一口气 / 喘息 / 屏息 / 语速加快 / 语速放慢 / 停顿 / 沉默片刻 |
+| 情绪状态 | 紧张 / 害怕 / 激动 / 疲惫 / 委屈 / 撒娇 / 心虚 / 震惊 / 不耐烦 / 兴奋 / 难过 / 开心 |
+| 语音特征 | 颤抖 / 声音颤抖 / 变调 / 破音 / 鼻音 / 气声 / 沙哑 / 轻声 / 大声 / 耳语 / 小声 |
+| 哭笑表达 | 笑 / 轻笑 / 大笑 / 冷笑 / 抽泣 / 呜咽 / 哽咽 / 嚎啕大哭 / 苦笑 |
+
+**使用示例：**
+
+```text
+（紧张，深呼吸）呼……冷静，冷静。不就是一个面试吗……（语速加快，碎碎念）自我介绍已经背了五十遍了，应该没问题的。加油，你可以的……（小声）哎呀，领带歪没歪？
+
+（极其疲惫，有气无力）师傅……到地方了叫我一声……（长叹一口气）我先眯一会儿，这班加得我魂儿都要散了。
+
+如果我当时……（沉默片刻）哪怕再坚持一秒钟，结果是不是就不一样了？（苦笑）呵，没如果了。
+
+（寒冷导致的急促呼吸）呼——呼——这、这大兴安岭的雪……（咳嗽）简直能把人骨头冻透了……别、别停下，走，快走。
+
+（提高音量喊话）大姐！这鱼新鲜着呢！早上刚捞上来的！哎！那个谁，别乱翻，压坏了你赔啊？！
+```
+
+**规则说明：**
+- 标签格式：`（风格描述）` 或 `(风格描述)`
+- 标签作用于紧随其后的文本内容
+- 可以在一段话中插入多个标签，每段标签后的文本按对应风格合成
+- 多个风格用逗号分隔，如 `（紧张，语速加快，小声）`
+- 支持中英文括号混合使用
+
 ### 话题生成模式
 
 无需文档，直接根据话题生成播客脚本。适合快速创作知识分享类播客。
@@ -117,8 +165,11 @@ podcastgen -t "人工智能在教育领域的应用与挑战"
 # 话题 + 双人对话 + 轻松风格
 podcastgen -t "职场新人如何快速成长" --mode double --tone casual --duration 15
 
-# 话题 + 联网搜索（获取最新信息）
+# 话题模式 + 联网搜索（获取最新信息）
 podcastgen -t "2024年诺贝尔物理学奖解读" --web-search
+
+# 启用语气分析（自动为每段匹配情绪风格，Alpha 测试）
+podcastgen -i document.md --use-tone
 
 # 话题 + 英文播客
 podcastgen -t "The future of renewable energy" --language en --duration 20
@@ -227,6 +278,7 @@ output/podcast_YYYYMMDD_HHMMSS/
 ├── analysis.json      # 文档分析结果（JSON）
 ├── script.txt         # 播客脚本
 ├── voice.wav          # 人声音频
+├── podcast.lrc        # 带时间标签的脚本（LRC格式，可在播放器显示字幕）
 ├── bgm.wav            # 背景音乐
 ├── podcast_final.wav  # 最终混音
 └── metadata.json      # 元数据
@@ -261,7 +313,9 @@ output/podcast_YYYYMMDD_HHMMSS/
 |------|------|
 | `synthesize_segment(text, role, style)` | 合成单段语音 |
 | `synthesize_segments(segments, progress_callback)` | 批量合成 |
+| `synthesize_segments_with_timestamps(segments, progress_callback)` | 批量合成并返回时间戳 |
 | `save_wav(float_data, path)` | 保存为 WAV |
+| `save_lrc(timestamps, path, title)` | 保存 LRC 字幕文件 |
 
 ### BGMGenerator
 
@@ -296,8 +350,9 @@ output/podcast_YYYYMMDD_HHMMSS/
 | `host_voice_sample` | str | `""` | 主持人音色样本文件路径（启用音色复刻） |
 | `guest_voice_sample` | str | `""` | 嘉宾音色样本文件路径（启用音色复刻） |
 | `web_search` | bool | `False` | 启用联网搜索（仅用于话题模式） |
+| `use_tone` | bool | `False` | 启用语气分析（Alpha 测试），自动为每段匹配情绪风格 |
 | `no_bgm` | bool | `False` | 不生成 BGM，仅生成人声 |
-| `analyze_only` | bool | `False` | 仅分析文档，不生成音频 |
+| `analyze_only` | bool | `False` | 仅解析分段，不生成音频 |
 
 ## 📝 License
 

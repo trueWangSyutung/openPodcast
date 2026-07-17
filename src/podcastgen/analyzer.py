@@ -414,3 +414,49 @@ class DocumentAnalyzer:
         if r in guest_aliases:
             return "Guest"
         return role
+
+    def analyze_tone(self, text: str) -> str:
+        system_prompt = """你是一位专业的播客语气分析专家。请分析给定的台词内容，给出适合的语气风格描述，用于指导 TTS 语音合成。
+
+分析维度（从中选择最贴切的 1-3 个描述词，用简短的中文短语描述，不要超过 30 个字。
+
+可选参考维度：
+- 语速节奏：缓慢/急促/平稳/语速加快/语速放慢/一字一顿
+- 情绪状态：平静/激动/紧张/疲惫/委屈/撒娇/心虚/震惊/不耐烦/兴奋/难过/开心/害怕
+- 语音特征：轻声/大声/气声/沙哑/颤抖/带笑意/冷冰冰/温暖/沙哑
+- 其他：耳语/大笑/轻笑/抽泣/哽咽/有气无力/义正言辞/
+
+输出要求：
+- 只输出语气描述短语，不要其他说明
+- 描述要自然贴合文本内容的情绪和语气
+- 长度不超过30字"""
+
+        try:
+            resp = self.client.chat.completions.create(
+                model=self.config.model,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": f"请分析以下台词的语气：\n{text[:500]}"},
+                ],
+                temperature=0.3,
+                max_tokens=2048,
+                stream=False,
+            )
+            tone = resp.choices[0].message.content.strip()
+            return tone[:100]
+        except Exception as e:
+            print(f"  语气分析失败: {str(e)}")
+            return ""
+
+    def analyze_segments_tone(self, segments: list) -> list:
+        result = []
+        total = len(segments)
+        for idx, seg in enumerate(segments):
+            text = seg.get("text", "")
+            seg_copy = dict(seg)
+            if text.strip():
+                print(f"  [{idx+1}/{total}] 语气分析...")
+                tone = self.analyze_tone(text)
+                seg_copy["tone"] = tone
+            result.append(seg_copy)
+        return result

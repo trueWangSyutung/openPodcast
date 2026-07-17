@@ -30,9 +30,12 @@ class PodcastPipeline:
     def generate_script_from_topic(self, topic: str, options: dict = None) -> dict:
         return self.analyzer.generate_podcast_script_from_topic(topic, options)
 
-    def synthesize_voice(self, script_text: str, progress_cb: Callable = None) -> np.ndarray:
+    def synthesize_voice(self, script_text: str, progress_cb: Callable = None, use_tone: bool = False) -> tuple:
         segments = self.analyzer.parse_script_segments(script_text)
-        return self.tts.synthesize_segments(segments, progress_callback=progress_cb)
+        if use_tone:
+            print("  正在进行语气分析（alpha 测试）...")
+            segments = self.analyzer.analyze_segments_tone(segments)
+        return self.tts.synthesize_segments_with_timestamps(segments, progress_callback=progress_cb)
 
     def generate_bgm(self, prompt: str, duration_sec: int = 60) -> np.ndarray:
         return self.bgm_gen.generate_bgm(prompt, duration_sec=duration_sec)
@@ -66,6 +69,7 @@ class PodcastPipeline:
         host_voice_sample: str = None,
         guest_voice_sample: str = None,
         web_search: bool = False,
+        use_tone: bool = False,
     ) -> dict:
         if not document and not topic:
             raise ValueError("必须提供 document 或 topic 参数（二选一）")
@@ -155,11 +159,15 @@ class PodcastPipeline:
                 return result
 
         print("[2/4] TTS合成...")
-        voice_data = self.synthesize_voice(full_script)
+        voice_data, timestamps = self.synthesize_voice(full_script, use_tone=use_tone)
 
         voice_path = run_dir / "voice.wav"
         self.tts.save_wav(voice_data, str(voice_path))
         result["files"]["voice"] = str(voice_path)
+
+        lrc_path = run_dir / "podcast.lrc"
+        self.tts.save_lrc(timestamps, str(lrc_path), title)
+        result["files"]["lrc"] = str(lrc_path)
 
         voice_duration = len(voice_data) / self.tts.sample_rate
 
@@ -172,6 +180,7 @@ class PodcastPipeline:
                 "duration_sec": round(voice_duration, 2),
                 "mode": mode,
                 "tone": tone,
+                "segments_count": len(timestamps),
             }
             return result
 
@@ -205,6 +214,7 @@ class PodcastPipeline:
                 "mode": mode,
                 "tone": tone,
                 "bgm_prompt": bgm_style,
+                "segments_count": len(timestamps),
             }
 
         except Exception as e:
@@ -218,6 +228,7 @@ class PodcastPipeline:
                 "mode": mode,
                 "tone": tone,
                 "bgm_error": str(e),
+                "segments_count": len(timestamps),
             }
 
         metadata_path = run_dir / "metadata.json"

@@ -15,7 +15,10 @@ from podcastgen import (
 
 
 def test_version():
-    assert __version__ == "0.1.0"
+    assert isinstance(__version__, str)
+    parts = __version__.split(".")
+    assert len(parts) >= 3
+    assert all(p.isdigit() for p in parts[:3])
 
 
 def test_load_config():
